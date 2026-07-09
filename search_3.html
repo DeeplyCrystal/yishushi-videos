@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>藝述史 · 影片搜索庫</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/fuse.js/7.0.0/fuse.min.js"></script>
+<style>
+:root{
+  --bg:#fff;--bg2:#f5f5f5;--bg3:#e8e8e8;
+  --border:rgba(0,0,0,0.1);--border2:rgba(0,0,0,0.06);
+  --text:#1a1a1a;--text2:rgba(0,0,0,0.55);--text3:rgba(0,0,0,0.35);
+  --accent:#378ADD;--accent-bg:rgba(55,138,221,0.1);--accent-text:#1a5fa0;
+  --radius:10px;--radius-sm:6px;
+  --font:-apple-system,BlinkMacSystemFont,"Segoe UI","Helvetica Neue",Arial,sans-serif;
+}
+@media(prefers-color-scheme:dark){:root{
+  --bg:#1c1c1e;--bg2:#2c2c2e;--bg3:#3a3a3c;
+  --border:rgba(255,255,255,0.12);--border2:rgba(255,255,255,0.07);
+  --text:#f2f2f7;--text2:rgba(255,255,255,0.55);--text3:rgba(255,255,255,0.32);
+  --accent:#6db3f2;--accent-bg:rgba(55,138,221,0.15);--accent-text:#6db3f2;
+}}
+*{box-sizing:border-box;margin:0;padding:0}
+html{overscroll-behavior:none}
+body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:100vh;overscroll-behavior:none}
+body.modal-open{overflow:hidden}
+.header{padding:1rem 1.5rem;border-bottom:.5px solid var(--border);display:flex;align-items:center;gap:1rem;position:sticky;top:0;background:var(--bg);z-index:100;backdrop-filter:blur(12px)}
+.logo{font-size:14px;font-weight:600;white-space:nowrap;flex-shrink:0}
+.search-wrap{flex:1;max-width:500px;position:relative}
+.search-input{width:100%;padding:.55rem .9rem .55rem 2.2rem;border:.5px solid var(--border);border-radius:20px;background:var(--bg2);color:var(--text);font-size:13px;outline:none;font-family:var(--font);transition:border-color .15s}
+.search-input:focus{border-color:var(--accent);background:var(--bg)}
+.search-icon{position:absolute;left:.75rem;top:50%;transform:translateY(-50%);color:var(--text3);pointer-events:none;font-size:15px}
+.header-right{display:flex;align-items:center;gap:1rem;flex-shrink:0}
+.result-count{font-size:12px;color:var(--text3)}
+.nav-link{font-size:14px;font-weight:600;color:#fff;background:#378ADD;text-decoration:none;padding:.6rem 1.1rem;border-radius:20px;display:inline-block;box-shadow:0 2px 8px rgba(55,138,221,0.35);transition:background .15s,transform .15s;white-space:nowrap}
+.nav-link:hover{background:#2970b8;transform:translateY(-1px)}
+.layout{display:flex;height:calc(100vh - 53px)}
+.sidebar{width:210px;flex-shrink:0;border-right:.5px solid var(--border);overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:.85rem .75rem}
+.filter-group{margin-bottom:1.1rem}
+.filter-title{font-size:10px;font-weight:500;letter-spacing:.07em;text-transform:uppercase;color:var(--text3);margin-bottom:.5rem;display:flex;align-items:center;justify-content:space-between}
+.clear-link{font-size:10px;color:var(--accent-text);cursor:pointer;border:none;background:none;font-family:var(--font);padding:0}
+.clear-link:hover{text-decoration:underline}
+.filter-option{display:flex;align-items:center;gap:6px;padding:3px 6px;border-radius:5px;cursor:pointer;font-size:12px;color:var(--text2);user-select:none;margin-bottom:1px}
+.filter-option:hover{background:var(--bg2)}
+.filter-option.active{background:var(--accent-bg);color:var(--accent-text)}
+.fcheck{width:13px;height:13px;border:.5px solid var(--border);border-radius:3px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:9px;background:var(--bg)}
+.filter-option.active .fcheck{background:var(--accent);border-color:var(--accent);color:#fff}
+.filter-cnt{font-size:10px;color:var(--text3);margin-left:auto}
+.filter-option.active .filter-cnt{color:var(--accent-text);opacity:.7}
+.results{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:1rem 1.25rem}
+.sort-bar{display:flex;align-items:center;gap:.5rem;margin-bottom:.85rem;flex-wrap:wrap}
+.sort-label{font-size:11px;color:var(--text3)}
+.sort-btn{font-size:11px;padding:3px 10px;border-radius:12px;border:.5px solid var(--border);background:transparent;cursor:pointer;color:var(--text2);font-family:var(--font)}
+.sort-btn.active{background:var(--accent-bg);color:var(--accent-text);border-color:transparent}
+.card{border:.5px solid var(--border);border-radius:var(--radius);margin-bottom:.65rem;overflow:hidden;cursor:pointer;transition:border-color .15s,box-shadow .15s}
+.card:hover{border-color:var(--accent);box-shadow:0 2px 12px rgba(55,138,221,0.08)}
+.card.open{border-color:var(--accent)}
+.card-header{padding:.85rem 1rem;display:flex;align-items:flex-start;gap:.75rem}
+.card-main{flex:1;min-width:0}
+.card-title{font-size:13px;font-weight:500;color:var(--text);line-height:1.5;margin-bottom:.45rem}
+.card-title mark{background:rgba(255,200,0,0.3);color:var(--text);border-radius:2px;padding:0 1px}
+.card-pills{display:flex;flex-wrap:wrap;gap:3px;margin-bottom:.4rem}
+.card-meta{display:flex;align-items:center;gap:.4rem;flex-wrap:wrap}
+.meta-item{font-size:11px;color:var(--text3)}
+.chevron{font-size:14px;color:var(--text3);flex-shrink:0;transition:color .15s;margin-top:1px;line-height:1}
+.card.open .chevron{color:var(--accent)}
+.pill{font-size:10px;padding:2px 7px;border-radius:10px;white-space:nowrap;font-weight:400}
+.pill-cat{background:rgba(55,138,221,.12);color:#1a5fa0}
+.pill-subcat{background:rgba(55,138,221,.06);color:#4a83b8;border:.5px solid rgba(55,138,221,.15)}
+.pill-hook{background:rgba(127,119,221,.12);color:#5a54c4}
+.pill-open{background:rgba(55,138,221,.1);color:#2970b8;border:.5px solid rgba(55,138,221,.2)}
+.pill-mid{background:rgba(29,158,117,.1);color:#1a7a59;border:.5px solid rgba(29,158,117,.2)}
+.pill-close{background:rgba(216,90,48,.1);color:#b84520;border:.5px solid rgba(216,90,48,.2)}
+.pill-tag{background:var(--bg2);color:var(--text2);border:.5px solid var(--border)}
+@media(prefers-color-scheme:dark){
+  .pill-cat{background:rgba(55,138,221,.2);color:#6db3f2}
+  .pill-subcat{background:rgba(55,138,221,.1);color:#9dc6ec;border-color:rgba(55,138,221,.25)}
+  .pill-hook{background:rgba(127,119,221,.2);color:#a89ff5}
+  .pill-open{background:rgba(55,138,221,.15);color:#6db3f2;border-color:rgba(55,138,221,.3)}
+  .pill-mid{background:rgba(29,158,117,.15);color:#4dc9a0;border-color:rgba(29,158,117,.3)}
+  .pill-close{background:rgba(216,90,48,.15);color:#f0956a;border-color:rgba(216,90,48,.3)}
+  .pill-tag{background:var(--bg2);color:var(--text2);border-color:var(--border)}
+}
+.empty{text-align:center;padding:4rem 1rem;color:var(--text3)}
+.empty-icon{font-size:32px;margin-bottom:.6rem}
+.empty p{font-size:13px}
+.loading{text-align:center;padding:4rem;color:var(--text3);font-size:13px}
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-thumb{background:var(--bg3);border-radius:4px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* Detail modal (centered reading overlay) */
+.modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.4);opacity:0;pointer-events:none;transition:opacity .18s;z-index:199;display:flex;align-items:center;justify-content:center;padding:4vh 1.5rem;overscroll-behavior:contain}
+.modal-backdrop.open{opacity:1;pointer-events:auto}
+.detail-modal{width:min(760px,100%);max-height:92vh;background:var(--bg);border-radius:var(--radius);box-shadow:0 20px 60px rgba(0,0,0,.25);transform:scale(.97);opacity:0;transition:transform .18s cubic-bezier(.2,.8,.2,1),opacity .18s;display:flex;flex-direction:column;overflow:hidden}
+.modal-backdrop.open .detail-modal{transform:scale(1);opacity:1}
+.panel-header{padding:1.2rem 1.5rem;border-bottom:.5px solid var(--border);display:flex;align-items:flex-start;gap:1rem;flex-shrink:0}
+.panel-title{font-size:18px;font-weight:600;line-height:1.5;flex:1}
+.panel-title mark{background:rgba(255,200,0,0.3);color:var(--text);border-radius:2px;padding:0 2px}
+.panel-close{font-size:20px;line-height:1;color:var(--text3);background:none;border:none;cursor:pointer;padding:.2rem .4rem;flex-shrink:0;border-radius:6px}
+.panel-close:hover{background:var(--bg2);color:var(--text)}
+.panel-body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:0 1.5rem 1.5rem}
+.body-section{padding:1.2rem 0;border-bottom:.5px solid var(--border2)}
+.body-section:last-child{border-bottom:none}
+.body-section-title{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--text3);margin-bottom:.75rem}
+.title-row{display:flex;gap:2rem;flex-wrap:wrap}
+.title-field span:first-child{font-size:11px;color:var(--text3);display:block;margin-bottom:5px}
+.struct-row{display:flex;align-items:flex-start;gap:.7rem;margin-bottom:.5rem}
+.struct-phase{font-size:12px;font-weight:600;width:34px;flex-shrink:0;margin-top:3px}
+.transcript-box{background:var(--bg2);border-radius:var(--radius-sm);padding:1.2rem 1.3rem;font-size:16px;color:var(--text);line-height:2;white-space:pre-wrap;word-break:break-word;font-family:var(--font)}
+.transcript-box mark{background:rgba(255,200,0,0.28);color:var(--text);border-radius:2px;padding:0 1px}
+.panel-footer{padding:1rem 1.5rem;border-top:.5px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
+.bv-id{font-size:12px;color:var(--text3)}
+.bili-link{font-size:12px;color:var(--accent-text);text-decoration:none}
+.bili-link:hover{text-decoration:underline}
+@media(max-width:600px){.detail-modal{max-height:96vh}}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="logo">藝述史 · 影片庫</div>
+  <div class="search-wrap">
+    <span class="search-icon">⌕</span>
+    <input class="search-input" id="searchInput" type="text" placeholder="搜索標題、字幕關鍵詞…" autocomplete="off" spellcheck="false">
+  </div>
+  <div class="header-right">
+    <span class="result-count" id="resultCount"></span>
+    <a class="nav-link" href="index.html">← 分析報告</a>
+  </div>
+</div>
+
+<div class="layout">
+  <div class="sidebar" id="sidebar"></div>
+  <div class="results" id="results">
+    <div class="sort-bar">
+      <span class="sort-label">排序：</span>
+      <button class="sort-btn active" data-sort="date-desc">最新</button>
+      <button class="sort-btn" data-sort="date-asc">最早</button>
+      <button class="sort-btn" data-sort="len-desc">最長</button>
+      <button class="sort-btn" data-sort="relevance">相關度</button>
+    </div>
+    <div id="cards"><div class="loading">載入中…</div></div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="panelBackdrop">
+  <div class="detail-modal" id="detailPanel"></div>
+</div>
+
+<script>
+// ── Load data from base64 (avoids all JS escaping issues) ──────
+var DATA = [];
+
+function main() {
+// ── Fuse.js setup ──────────────────────────────────────────────
+var fuse;
+function initFuse() {
+  fuse = new Fuse(DATA, {
+    keys: [{name:'title',weight:.6},{name:'transcript',weight:.4}],
+    threshold:.35, includeMatches:true, includeScore:true,
+    ignoreLocation:true, minMatchCharLength:2
+  });
+}
+
+// ── Filter options ─────────────────────────────────────────────
+var SINGLE = new Set(['category','subcategory','hook','year']);
+var CAT_ORDER  = ['民俗信仰','歷史','神話哲學','語言文字','社會生活','文學經典'];
+var SUBCAT_ORDER = [...new Set(DATA.map(function(d){return d.subcategory;}))].filter(Boolean);
+var HOOK_ORDER = ['事實探問','數字清單','觀點感悟','因果探問','認知顛覆','挑戰自測','獲益方法','利害警示','時效節點','獵奇敘事'];
+var OPEN_ORDER = ['拋問開場','問候自介','直陳導入','顛覆斷言','場景熱點','故事切入','引經據典'];
+var MID_ORDER  = ['反轉糾偏','故事案例','分點列舉','設問推進','溯源考證','現實勾連','對比參照','直線敘述'];
+var CLOSE_ORDER= ['品牌簽名','總結回扣','感悟升華','互動徵集','自然收束','祝福吉語'];
+var YEAR_ORDER = [...new Set(DATA.map(function(d){return d.year;}))]
+                   .filter(Boolean).sort().reverse();
+
+var FILTER_DEFS = [
+  {key:'category',    label:'話題類別',  opts:CAT_ORDER,   multi:false},
+  {key:'subcategory', label:'子類別',    opts:SUBCAT_ORDER,multi:false},
+  {key:'hook',        label:'標題鉤子',  opts:HOOK_ORDER,  multi:false},
+  {key:'open',        label:'開場方式',  opts:OPEN_ORDER,  multi:true},
+  {key:'middle',      label:'中段技法',  opts:MID_ORDER,   multi:true},
+  {key:'closing',     label:'結尾模式',  opts:CLOSE_ORDER, multi:true},
+  {key:'year',        label:'年份',      opts:YEAR_ORDER,  multi:false},
+];
+
+// ── State ──────────────────────────────────────────────────────
+var state = {
+  query:'', sort:'date-desc', openCard:null,
+  filters:{ category:null, subcategory:null, hook:null, open:new Set(), middle:new Set(), closing:new Set(), year:null }
+};
+
+function countFor(key, val) {
+  return DATA.filter(function(d) {
+    if(key==='middle')  return Array.isArray(d.middle)  && d.middle.includes(val);
+    if(key==='closing') return Array.isArray(d.closing) && d.closing.includes(val);
+    return d[key] === val;
+  }).length;
+}
+
+// ── Sidebar ────────────────────────────────────────────────────
+function renderSidebar() {
+  var html = '';
+  FILTER_DEFS.forEach(function(def) {
+    var hasActive = def.multi ? state.filters[def.key].size > 0 : state.filters[def.key] !== null;
+    html += '<div class="filter-group"><div class="filter-title"><span>' + def.label;
+    if(def.multi) html += ' <span style="font-size:9px;opacity:.6">多選</span>';
+    html += '</span>';
+    if(hasActive) html += '<button class="clear-link" data-key="' + def.key + '">清除</button>';
+    html += '</div>';
+    def.opts.forEach(function(v) {
+      var cnt = countFor(def.key, v);
+      var active = def.multi ? state.filters[def.key].has(v) : state.filters[def.key] === v;
+      html += '<div class="filter-option' + (active?' active':'') + '" data-key="' + def.key + '" data-val="' + v + '" data-multi="' + def.multi + '">';
+      html += '<div class="fcheck">' + (active?'✓':'') + '</div>';
+      html += '<span style="flex:1">' + v + '</span>';
+      html += '<span class="filter-cnt">' + cnt + '</span></div>';
+    });
+    html += '</div>';
+  });
+  document.getElementById('sidebar').innerHTML = html;
+
+  // Bind events
+  document.querySelectorAll('.filter-option').forEach(function(el) {
+    el.addEventListener('click', function() {
+      var key  = this.dataset.key;
+      var val  = this.dataset.val;
+      var multi = this.dataset.multi === 'true';
+      if(multi) {
+        var s = state.filters[key];
+        s.has(val) ? s.delete(val) : s.add(val);
+      } else {
+        state.filters[key] = state.filters[key] === val ? null : val;
+      }
+      state.openCard = null;
+      render();
+    });
+  });
+  document.querySelectorAll('.clear-link').forEach(function(el) {
+    el.addEventListener('click', function(e) {
+      e.stopPropagation();
+      var key = this.dataset.key;
+      if(SINGLE.has(key)) state.filters[key] = null;
+      else state.filters[key] = new Set();
+      render();
+    });
+  });
+}
+
+// ── Sort buttons ───────────────────────────────────────────────
+document.querySelectorAll('.sort-btn').forEach(function(btn) {
+  btn.addEventListener('click', function() {
+    state.sort = this.dataset.sort;
+    document.querySelectorAll('.sort-btn').forEach(function(b) { b.classList.remove('active'); });
+    this.classList.add('active');
+    state.openCard = null;
+    render();
+  });
+});
+
+// ── Search ─────────────────────────────────────────────────────
+var searchTimer;
+document.getElementById('searchInput').addEventListener('input', function(e) {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(function() {
+    state.query = e.target.value;
+    state.openCard = null;
+    render();
+  }, 160);
+});
+
+// ── Get results ────────────────────────────────────────────────
+function getResults() {
+  var results;
+  if(state.query.trim().length >= 2) {
+    results = fuse.search(state.query).map(function(r) { return Object.assign({}, r.item); });
+  } else {
+    results = DATA.slice();
+  }
+  var f = state.filters;
+  if(f.category)    results = results.filter(function(d) { return d.category === f.category; });
+  if(f.subcategory) results = results.filter(function(d) { return d.subcategory === f.subcategory; });
+  if(f.hook)     results = results.filter(function(d) { return d.hook === f.hook; });
+  if(f.open.size)    results = results.filter(function(d) { return f.open.has(d.open); });
+  if(f.middle.size)  results = results.filter(function(d) { return [...f.middle].some(function(m) { return Array.isArray(d.middle) && d.middle.includes(m); }); });
+  if(f.closing.size) results = results.filter(function(d) { return [...f.closing].some(function(c) { return Array.isArray(d.closing) && d.closing.includes(c); }); });
+  if(f.year)     results = results.filter(function(d) { return d.year === f.year; });
+  if(state.sort==='date-desc') results.sort(function(a,b) { return b.date.localeCompare(a.date); });
+  else if(state.sort==='date-asc') results.sort(function(a,b) { return a.date.localeCompare(b.date); });
+  else if(state.sort==='len-desc') results.sort(function(a,b) { return b.length - a.length; });
+  return results;
+}
+
+// ── Highlight ──────────────────────────────────────────────────
+function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function hl(text, q) {
+  if(!q || q.length < 2) return esc(text);
+  try {
+    var rx = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'), 'gi');
+    return esc(text).replace(rx, function(m) { return '<mark>' + m + '</mark>'; });
+  } catch(e) { return esc(text); }
+}
+
+// ── Render cards ───────────────────────────────────────────────
+function renderCards(results) {
+  document.getElementById('resultCount').textContent = results.length + ' 支';
+  var container = document.getElementById('cards');
+  if(!results.length) {
+    container.innerHTML = '<div class="empty"><div class="empty-icon">◎</div><p>沒有找到相關影片</p></div>';
+    return;
+  }
+  var q = state.query;
+  var html = '';
+  results.forEach(function(d) {
+    var isOpen = state.openCard === d.id;
+    var durMin = d.duration_secs > 0 ? Math.round(d.duration_secs/60) + '分鐘' : '';
+    var midPills = (d.middle||[]).map(function(m) { return '<span class="pill pill-mid">' + m + '</span>'; }).join('');
+    var closePills = (d.closing||[]).map(function(c) { return '<span class="pill pill-close">' + c + '</span>'; }).join('');
+
+    html += '<div class="card' + (isOpen?' open':'') + '" data-id="' + d.id + '">';
+    html += '<div class="card-header">';
+    html += '<div class="card-main">';
+    html += '<div class="card-title">' + hl(d.title, q) + '</div>';
+    html += '<div class="card-pills">';
+    html += '<span class="pill pill-cat">' + esc(d.category||'') + '</span>';
+    if(d.subcategory) html += '<span class="pill pill-subcat">' + esc(d.subcategory) + '</span>';
+    html += '<span class="pill pill-hook">' + esc(d.hook||'') + '</span>';
+    html += '<span class="pill pill-open">' + esc(d.open||'') + '</span>';
+    html += midPills + closePills;
+    html += '</div>';
+    html += '<div class="card-meta"><span class="meta-item">' + esc(d.date_fmt||'') + '</span>';
+    if(durMin) html += '<span class="meta-item">·</span><span class="meta-item">' + durMin + '</span>';
+    html += '<span class="meta-item">·</span><span class="meta-item">' + d.length + '字</span></div>';
+    html += '</div><span class="chevron">›</span></div>';
+    html += '</div>';
+  });
+  container.innerHTML = html;
+
+  // Bind card click events — open the detail panel on the right
+  container.querySelectorAll('.card').forEach(function(card) {
+    card.addEventListener('click', function(e) {
+      if(e.target.tagName === 'A') return;
+      state.openCard = this.dataset.id;
+      renderCards(getResults());
+      openPanel(state.openCard);
+    });
+  });
+}
+
+// ── Detail panel ───────────────────────────────────────────────
+function renderPanel(d) {
+  var q = state.query;
+  var durMin = d.duration_secs > 0 ? Math.round(d.duration_secs/60) + '分鐘' : '';
+  var html = '';
+  html += '<div class="panel-header">';
+  html += '<div class="panel-title">' + hl(d.title, q) + '</div>';
+  html += '<button class="panel-close" id="panelCloseBtn">✕</button>';
+  html += '</div>';
+  html += '<div class="panel-body">';
+  // Section 1: 標題分析
+  html += '<div class="body-section"><div class="body-section-title">標題分析</div>';
+  html += '<div class="title-row">';
+  html += '<div class="title-field"><span>話題類別</span><span class="pill pill-cat">' + esc(d.category||'') + '</span></div>';
+  if(d.subcategory) html += '<div class="title-field"><span>子類別</span><span class="pill pill-subcat">' + esc(d.subcategory) + '</span></div>';
+  html += '<div class="title-field"><span>標題鉤子</span><span class="pill pill-hook">' + esc(d.hook||'') + '</span></div>';
+  html += '</div>';
+  if((d.hashtags||[]).length) {
+    html += '<div class="title-row" style="margin-top:.7rem">' + (d.hashtags||[]).map(function(h) { return '<span class="pill pill-tag">' + esc(h) + '</span>'; }).join('') + '</div>';
+  }
+  html += '</div>';
+  // Section 2: 文章結構
+  html += '<div class="body-section"><div class="body-section-title">文章結構</div>';
+  html += '<div class="struct-row"><span class="struct-phase" style="color:#378ADD">開場</span><span class="pill pill-open">' + esc(d.open||'') + '</span></div>';
+  html += '<div class="struct-row"><span class="struct-phase" style="color:#1D9E75">中段</span>';
+  html += (d.middle||[]).length ? (d.middle||[]).map(function(m) { return '<span class="pill pill-mid">' + esc(m) + '</span>'; }).join('') : '<span style="font-size:12px;color:var(--text3)">無標記</span>';
+  html += '</div>';
+  html += '<div class="struct-row"><span class="struct-phase" style="color:#D85A30">結尾</span>';
+  html += (d.closing||[]).length ? (d.closing||[]).map(function(c) { return '<span class="pill pill-close">' + esc(c) + '</span>'; }).join('') : '<span style="font-size:12px;color:var(--text3)">無標記</span>';
+  html += '</div></div>';
+  // Section 3: 完整字幕
+  html += '<div class="body-section"><div class="body-section-title">完整字幕</div>';
+  html += '<div class="transcript-box" id="tb-' + d.id + '"></div></div>';
+  html += '</div>';
+  // Footer
+  html += '<div class="panel-footer">';
+  html += '<span class="bv-id">' + esc(d.id) + ' · ' + esc(d.date_fmt||'') + (durMin?' · '+durMin:'') + '</span>';
+  html += '<a class="bili-link" href="https://www.bilibili.com/video/' + esc(d.id) + '" target="_blank" rel="noopener">在 Bilibili 觀看 ↗</a>';
+  html += '</div>';
+
+  var panel = document.getElementById('detailPanel');
+  panel.innerHTML = html;
+
+  // Set transcript via textContent/innerHTML (safe, no escaping issues)
+  var tb = document.getElementById('tb-' + d.id);
+  if(q && q.length >= 2) {
+    tb.innerHTML = hl(d.transcript || '', q);
+  } else {
+    tb.textContent = d.transcript || '';
+  }
+
+  document.getElementById('panelCloseBtn').addEventListener('click', closePanel);
+}
+
+function openPanel(id) {
+  var d = DATA.find(function(x) { return x.id === id; });
+  if(!d) return;
+  renderPanel(d);
+  document.getElementById('panelBackdrop').classList.add('open');
+  document.body.classList.add('modal-open');
+}
+
+function closePanel() {
+  state.openCard = null;
+  document.getElementById('panelBackdrop').classList.remove('open');
+  document.body.classList.remove('modal-open');
+  renderCards(getResults());
+}
+
+document.getElementById('panelBackdrop').addEventListener('click', function(e) {
+  if(e.target === this) closePanel();
+});
+document.addEventListener('keydown', function(e) {
+  if(e.key === 'Escape' && state.openCard) closePanel();
+});
+
+// ── Main render ────────────────────────────────────────────────
+function render() {
+  renderSidebar();
+  renderCards(getResults());
+  // Keep an already-open panel's highlighting in sync with the query
+  if(state.openCard) {
+    var d = DATA.find(function(x) { return x.id === state.openCard; });
+    if(d) renderPanel(d); else closePanel();
+  }
+}
+
+// ── Init ───────────────────────────────────────────────────────
+  initFuse();
+  render();
+}
+
+fetch('videos_full_v2.json')
+  .then(function(r) { return r.json(); })
+  .then(function(data) { DATA = data; main(); })
+  .catch(function(err) {
+    document.getElementById('cards').innerHTML = '<div class="empty"><p>資料載入失敗：' + err.message + '</p></div>';
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>藝述史頻道深度分析 Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  :root {
+    --bg: #ffffff;
+    --bg2: #f5f5f5;
+    --bg3: #ebebeb;
+    --border: rgba(0,0,0,0.1);
+    --border2: rgba(0,0,0,0.06);
+    --text: #1a1a1a;
+    --text2: rgba(0,0,0,0.55);
+    --text3: rgba(0,0,0,0.38);
+    --radius: 10px;
+    --radius-sm: 6px;
+    --info-bg: #EBF3FD;
+    --info-text: #1a5fa0;
+    --grid: rgba(0,0,0,0.06);
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1c1c1e;
+      --bg2: #2c2c2e;
+      --bg3: #3a3a3c;
+      --border: rgba(255,255,255,0.12);
+      --border2: rgba(255,255,255,0.07);
+      --text: #f2f2f7;
+      --text2: rgba(255,255,255,0.55);
+      --text3: rgba(255,255,255,0.35);
+      --info-bg: rgba(55,138,221,0.15);
+      --info-text: #6db3f2;
+      --grid: rgba(255,255,255,0.07);
+    }
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: var(--font); background: var(--bg); color: var(--text); padding: 2rem 1.5rem; max-width: 1200px; margin: 0 auto; }
+  h1 { font-size: 18px; font-weight: 600; color: var(--text); margin-bottom: .35rem; }
+  .subtitle { font-size: 13px; color: var(--text2); margin-bottom: 2.5rem; }
+
+  .sec-title { font-size: 11px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; color: var(--text2); margin-bottom: 1rem; padding-bottom: .5rem; border-bottom: .5px solid var(--border); }
+  .section { margin-bottom: 2.5rem; }
+  .card { background: var(--bg); border: .5px solid var(--border); border-radius: var(--radius); padding: 1.25rem; }
+  .card-inner { background: var(--bg2); border-radius: var(--radius); padding: 1.25rem; }
+  .clabel { font-size: 13px; font-weight: 500; color: var(--text); margin-bottom: .85rem; }
+  .clabel-sub { font-size: 11px; color: var(--text3); font-weight: 400; margin-left: 6px; }
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+  .three-col { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1.5rem; }
+  .note { margin-top: .9rem; padding: .75rem; background: var(--bg2); border-radius: var(--radius-sm); font-size: 12px; color: var(--text2); line-height: 1.7; }
+
+  /* Metrics */
+  .metric-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 10px; margin-bottom: 1.5rem; }
+  .metric { background: var(--bg2); border-radius: var(--radius-sm); padding: 1rem; }
+  .mlabel { font-size: 11px; color: var(--text2); margin-bottom: 4px; }
+  .mval { font-size: 22px; font-weight: 500; color: var(--text); }
+  .msub { font-size: 11px; color: var(--text3); margin-top: 2px; }
+
+  /* Bars */
+  .bar-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+  .bname { font-size: 11px; color: var(--text2); width: 72px; flex-shrink: 0; text-align: right; line-height: 1.3; }
+  .btrack { flex: 1; background: var(--bg2); border-radius: 2px; height: 20px; overflow: hidden; }
+  .bfill { height: 100%; border-radius: 2px; display: flex; align-items: center; padding-left: 6px; }
+  .bcount { font-size: 11px; font-weight: 500; }
+
+  /* Tabs */
+  .tab-row { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: .75rem; }
+  .tab { font-size: 11px; padding: 3px 10px; border-radius: 20px; border: .5px solid var(--border); background: transparent; cursor: pointer; color: var(--text2); }
+  .tab.on { background: var(--info-bg); color: var(--info-text); border-color: transparent; }
+  .sample-item { font-size: 12px; color: var(--text2); padding: 5px 0; border-bottom: .5px solid var(--border2); line-height: 1.45; }
+  .sample-item:last-child { border-bottom: none; }
+  .catdesc { font-size: 11px; color: var(--text3); margin-bottom: .6rem; }
+
+  /* Word cloud */
+  #wcloud { width: 100%; min-height: 240px; background: var(--bg2); border-radius: var(--radius-sm); display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 8px; padding: 1.25rem; }
+
+  /* Legend */
+  .legend { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+  .leg-item { display: flex; align-items: center; gap: 4px; font-size: 11px; color: var(--text2); }
+  .leg-dot { width: 8px; height: 8px; border-radius: 2px; flex-shrink: 0; }
+  .leg-line { width: 12px; height: 3px; border-radius: 2px; flex-shrink: 0; }
+
+  /* Structure items */
+  .phase { font-size: 10px; font-weight: 500; letter-spacing: .05em; text-transform: uppercase; padding: 3px 9px; border-radius: 3px; display: inline-block; margin-bottom: .85rem; }
+  .si { display: flex; align-items: flex-start; gap: 9px; margin-bottom: 7px; padding: 7px 9px; border-radius: var(--radius-sm); background: var(--bg2); }
+  .si-bar { width: 3px; border-radius: 2px; flex-shrink: 0; align-self: stretch; min-height: 28px; }
+  .si-name { font-size: 12px; font-weight: 500; color: var(--text); }
+  .si-pct { font-size: 11px; font-weight: 500; margin-left: 3px; }
+  .si-cnt { font-size: 10px; color: var(--text3); margin-left: 3px; }
+  .si-desc { font-size: 11px; color: var(--text2); line-height: 1.5; margin-top: 1px; }
+
+  /* Top nav */
+  .top-bar { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+  .top-nav-link { font-size: 14px; font-weight: 600; color: #fff; background: #378ADD; text-decoration: none; white-space: nowrap; padding: .6rem 1.1rem; border-radius: 20px; display: inline-block; box-shadow: 0 2px 8px rgba(55,138,221,0.35); transition: background .15s, transform .15s; }
+  .top-nav-link:hover { background: #2970b8; transform: translateY(-1px); }
+
+  /* Cross-tab */
+  .xtab { width: 100%; border-collapse: collapse; font-size: 11px; }
+  .xtab th { padding: 5px 6px; font-weight: 500; white-space: nowrap; font-size: 10px; border-bottom: .5px solid var(--border); text-align: center; }
+  .xtab th.cat-h { text-align: left; width: 68px; color: var(--text); }
+  .xtab th.grp { letter-spacing: .04em; text-transform: uppercase; font-size: 9px; }
+  .xtab td { padding: 4px 3px; text-align: center; }
+  .xtab td:first-child { text-align: left; padding: 5px 8px; font-weight: 500; color: var(--text); font-size: 11px; border-right: .5px solid var(--border); }
+  .xtab .grp-div { border-left: .5px solid var(--border); }
+  .cell { border-radius: 3px; padding: 3px 4px; display: inline-block; font-size: 10px; font-weight: 500; min-width: 30px; }
+
+  /* Pill */
+  .pill { font-size: 11px; padding: 3px 9px; border-radius: 12px; white-space: nowrap; }
+
+  /* Insights */
+  .insight-box { background: var(--bg2); border-radius: var(--radius); padding: 1.25rem; margin-bottom: 1rem; }
+  .insight-box h4 { font-size: 13px; font-weight: 500; color: var(--text); margin-bottom: .5rem; }
+  .insight-box p { font-size: 12px; color: var(--text2); line-height: 1.6; }
+
+  @media (max-width: 768px) {
+    .two-col, .three-col { grid-template-columns: 1fr; }
+    .metric-grid { grid-template-columns: repeat(2,1fr); }
+  }
+</style>
+</head>
+<body>
+
+<div class="top-bar">
+  <div>
+    <h1>藝述史頻道深度分析</h1>
+    <p class="subtitle">基於 1,415 支影片字幕的數據分析 · 2020.10 — 2026.06</p>
+  </div>
+  <a class="top-nav-link" href="search_3.html">影片搜索庫 →</a>
+</div>
+
+<!-- ══════════════════════════════════════
+     1. 頻道概覽
+════════════════════════════════════════ -->
+<div class="section">
+  <div class="sec-title">頻道概覽</div>
+  <div class="metric-grid">
+    <div class="metric"><div class="mlabel">影片總數（有字幕）</div><div class="mval">1,415</div><div class="msub">共 1,700+ 支</div></div>
+    <div class="metric"><div class="mlabel">活躍時間</div><div class="mval">5.6年</div><div class="msub">2020.10 — 2026.06</div></div>
+    <div class="metric"><div class="mlabel">峰值週產出</div><div class="mval">6.8支</div><div class="msub">2024年，近乎每天一支</div></div>
+    <div class="metric"><div class="mlabel">平均影片長度</div><div class="mval">3.5分</div><div class="msub">短平快，字幕約 900 字</div></div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════
+     2. 話題分類
+════════════════════════════════════════ -->
+<div class="section">
+  <div class="sec-title">話題分類</div>
+  <div class="two-col">
+    <div class="card">
+      <div class="clabel">六大內容類別</div>
+      <div id="cat-bars"></div>
+    </div>
+    <div class="card">
+      <div class="clabel">各類別代表標題</div>
+      <div class="tab-row" id="cat-tabs"></div>
+      <div id="cat-desc" class="catdesc"></div>
+      <div id="cat-samples"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════
+     3. 標題生成方法
+════════════════════════════════════════ -->
+<div class="section">
+  <div class="sec-title">標題生成方法</div>
+  <div class="two-col">
+    <div class="card">
+      <div class="clabel">十種標題鉤子類型</div>
+      <div id="hook-bars"></div>
+      <div class="note">
+        「事實探問」以最直接的事實提問拿下鉤子之最 <strong style="color:var(--text)">28.1%</strong>，加上「因果探問」與「挑戰自測」，探問型標題合計 <strong style="color:var(--text)">46.9%</strong>。「數字清單」（20.8%）緊追在後，用具體數字量化承諾提高可信度。
+      </div>
+    </div>
+    <div class="card">
+      <div class="clabel">各類型標題範例</div>
+      <div class="tab-row" id="hook-tabs"></div>
+      <div id="hook-desc" class="catdesc"></div>
+      <div id="hook-samples"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════
+     4. 內容高頻詞彙
+════════════════════════════════════════ -->
+<div class="section">
+  <div class="sec-title">內容高頻詞彙</div>
+  <div class="card">
+    <div class="clabel">字幕全文高頻詞雲<span class="clabel-sub">字體大小反映出現頻率 · 1,415 支影片 · 130萬+ 字符</span></div>
+    <div id="wcloud"></div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════
+     5. 時間演化
+════════════════════════════════════════ -->
+<div class="section">
+  <div class="sec-title">時間演化</div>
+  <div class="card" style="margin-bottom:1.5rem">
+    <div class="clabel">年度產出趨勢</div>
+    <div class="legend">
+      <span class="leg-item"><span class="leg-dot" style="background:#378ADD"></span>年總影片數</span>
+      <span class="leg-item"><span class="leg-dot" style="background:#1D9E75"></span>週平均影片數</span>
+      <span class="leg-item"><span class="leg-dot" style="background:#D85A30;border-radius:50%"></span>平均影片長度（分鐘）</span>
+    </div>
+    <div style="position:relative;height:220px"><canvas id="yearChart"></canvas></div>
+  </div>
+  <div class="card">
+    <div class="clabel">話題比重趨勢（各類別佔比 %）</div>
+    <div class="legend" id="trend-legend"></div>
+    <div style="position:relative;height:220px"><canvas id="trendChart"></canvas></div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════
+     6. 文章結構分析
+════════════════════════════════════════ -->
+<div class="section">
+  <div class="sec-title">文章結構分析</div>
+  <div class="three-col" style="margin-bottom:1.5rem">
+    <div class="card">
+      <div class="phase" style="background:rgba(55,138,221,.12);color:#378ADD">開場（單選）</div>
+      <div id="open-items"></div>
+    </div>
+    <div class="card">
+      <div class="phase" style="background:rgba(29,158,117,.12);color:#1D9E75">中段技法（多選）</div>
+      <div style="font-size:11px;color:var(--text3);margin-bottom:.7rem">一集可同時擁有多個標籤</div>
+      <div id="mid-items"></div>
+      <div class="note" style="margin-top:.7rem">
+        技法數分佈：<strong style="color:var(--text)">1個</strong> 4.0% · <strong style="color:var(--text)">2個</strong> 14.6% · <strong style="color:var(--text)">3+個</strong> 81.4%
+      </div>
+    </div>
+    <div class="card">
+      <div class="phase" style="background:rgba(216,90,48,.12);color:#D85A30">結尾（多選）</div>
+      <div style="font-size:11px;color:var(--text3);margin-bottom:.7rem">一集可同時擁有多個標籤</div>
+      <div id="close-items"></div>
+      <div class="note" style="margin-top:.7rem">
+        最常見組合：<strong style="color:#D85A30">品牌簽名（單）</strong> 15.8% · <strong style="color:#D85A30">品牌簽名+總結回扣</strong> 13.1% · <strong style="color:#D85A30">品牌簽名+感悟升華</strong> 10.5%
+      </div>
+    </div>
+  </div>
+
+  <!-- Cross-tab -->
+  <div class="card" style="margin-bottom:1.5rem">
+    <div class="clabel">話題類別 × 完整結構標籤交叉分析<span class="clabel-sub">% = 該類別影片中出現此技法的比例</span></div>
+    <div style="overflow-x:auto;margin-top:.5rem">
+      <table class="xtab" id="xtab"></table>
+    </div>
+    <div class="note">
+語言文字與歷史「溯源考證」並列最高（皆58%）— 詞源與史料查證是兩者共同的敘事支柱。神話哲學「感悟升華」最高（52%），也是「故事案例」最高的類別（69%）— 神話與哲理話題最仰賴具體故事佐證，也最適合情感昇華收尾。
+    </div>
+  </div>
+
+  <!-- Three trend charts -->
+  <div class="three-col">
+    <div class="card">
+      <div class="clabel" style="margin-bottom:.2rem">開場方式趨勢</div>
+      <div class="legend" id="open-legend"></div>
+      <div style="position:relative;height:190px"><canvas id="openChart"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="clabel" style="margin-bottom:.2rem">中段技法出現率趨勢</div>
+      <div class="legend" id="mid-legend"></div>
+      <div style="position:relative;height:190px"><canvas id="midChart"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="clabel" style="margin-bottom:.2rem">結尾模式趨勢</div>
+      <div class="legend" id="close-legend"></div>
+      <div style="position:relative;height:190px"><canvas id="closeChart"></canvas></div>
+    </div>
+  </div>
+  <div class="note" style="margin-top:1.5rem">
+    <strong style="color:#378ADD">開場：</strong>「問候自介」從2021年92.4%在兩年內驟降至2023年的0%，2022年（42.9%）是關鍵分水嶺，頻道從「主持人中心」轉向「內容中心」。
+    <strong style="color:#1D9E75"> 中段：</strong>「反轉糾偏」全程穩定在77–94%，是貫穿始終的核心技法。「故事案例」則從2020年61.1%一路攀升至2026年85.2%，成為近年最倚重的輔助手法。
+    <strong style="color:#D85A30"> 結尾：</strong>「品牌簽名」與「自然收束」在2024–2025年出現交叉——前者從73.6%跌至21.0%，後者從7.9%升至18.0%，2026年更分別來到3.7%與20.4%，是最值得關注的策略轉變。
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════
+     7. 核心洞察
+════════════════════════════════════════ -->
+<div class="section">
+  <div class="sec-title">核心洞察</div>
+  <div class="two-col">
+    <div>
+      <div class="insight-box">
+        <h4>六大類別分佈均衡，無單一類別壟斷</h4>
+        <p>民俗信仰（23.8%）與歷史（22.5%）並列雙引擎，其後為神話哲學（18.1%）、語言文字（14.6%）、社會生活（13.9%）、文學經典（7.1%）。相較單一類別獨大的選題策略，新分類體系呈現更平均的內容矩陣。</p>
+      </div>
+      <div class="insight-box">
+        <h4>2023–2024 是爆發期</h4>
+        <p>週產出從 3 支攀升至 6.8 支，幾乎每天一支。民俗信仰同期佔比一度衝上 31.3%（2023年），是成長最快的類別；隨後歷史與社會生活在 2025–2026 年接棒成長。</p>
+      </div>
+      <div class="insight-box">
+        <h4>「反轉糾偏」是不變的敘事引擎</h4>
+        <p>82.1% 的影片中段含「其實/原來/竟然」等反轉糾偏技法，且全年份穩定在 77% 以上。無論開場如何、結尾如何變化，這個技法是頻道六年來唯一貫穿始終的核心骨架。</p>
+      </div>
+    </div>
+    <div>
+      <div class="insight-box">
+        <h4>「其實」是頻道靈魂詞</h4>
+        <p>在全部字幕中出現 3,730 次（每千字 2.86 次）。這個詞承載了頻道核心邏輯：「你以為你知道，其實你不知道」— 每集的敘事引擎都在這兩個字裡。</p>
+      </div>
+      <div class="insight-box">
+        <h4>開場策略在2022年發生結構性轉變</h4>
+        <p>「問候自介」從92.4%（2021）驟降至2023年的0%，「拋問開場」與「直陳導入」自2022年起取而代之成為主流。頻道放棄了早期「主持人品牌」策略，轉向純內容驅動——更適合短視頻平台的消費習慣。</p>
+      </div>
+      <div class="insight-box">
+        <h4>2025年後結尾模式出現結構性轉向</h4>
+        <p>「品牌簽名」從95.3%（2023）跌至2026年的3.7%，「自然收束」則從0.6%升至20.4%，「感悟升華」更攀升至57.4%成為2026年最主要的收尾方式。反映主持人退居幕後、內容更注重情感共鳴的策略轉向。</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════
+     SCRIPTS
+════════════════════════════════════════ -->
+<script>
+// ── Palette ──────────────────────────────────────────────────
+const CAT_COLORS = ['#378ADD','#1D9E75','#D85A30','#D4537E','#BA7517','#7F77DD'];
+const C_OPEN='#378ADD', C_MID='#1D9E75', C_CLOSE='#D85A30', C_GREY='#888780';
+const isDark = matchMedia('(prefers-color-scheme: dark)').matches;
+const textCol = isDark?'rgba(255,255,255,0.45)':'rgba(0,0,0,0.4)';
+const gridCol = isDark?'rgba(255,255,255,0.07)':'rgba(0,0,0,0.06)';
+
+// ── DATA ──────────────────────────────────────────────────────
+
+const CATS = [
+  {name:"民俗信仰",count:337,desc:"風水禁忌 · 節日習俗 · 命理相術",samples:["去寺廟為啥要點三根香，磕三個頭？這些佛教規矩有啥講究？", "「要想家旺，放下三樣」，你越捨不得放下，福氣溜得越快", "「燒香忌燒斷頭香」，斷頭香是什麼香？燒了有啥「報應」嗎？", "大寒有「3忌3宜」，快過年了講究多，提醒一下家人", "老人多少歲去世是「喜喪」？除了年齡之外，還有3個標準！"]},
+  {name:"歷史",count:318,desc:"帝王將相 · 朝代事件 · 歷史女性",samples:["古代的「下九流」，為啥被人瞧不起？其實如今有些很吃香", "中國有一個姓氏，身上流著伊朗人的血，祖先還是皇室太子！", "這一本宋代奇書，毛主席隨身攜帶40年，去世前還一讀再讀！", "西方學者質疑：「中華文明沒有5000年！」考古打臉來了！", "人在什麼情況下成長最快？看看少年時代的李世民，能有多強？"]},
+  {name:"神話哲學",count:256,desc:"經典哲學 · 修身處世 · 佛道宗教",samples:["中國財神也分好幾路，不同人供奉不同成員，你家拜對了嗎？", "《易經》：世間禍福難測，留心2個徵兆，修養福德、趨吉避凶", "鬼谷子：出現這3個徵兆，就要開始倒黴了，別不當回事", "「弱水三千，只取一瓢飲」，弱水是什麼水？又有何深意？", "「南無阿彌陀佛」，你可能一直都念錯了！到底是什麼意思？"]},
+  {name:"語言文字",count:207,desc:"詞語考源 · 成語俗語辨誤 · 字形字音",samples:["孔子身為一代聖賢，為啥這麼遭人討厭？畢竟有些名言只流傳了半句", "「三思而後行」，下半句才是孔子本意，或許沒必要想那麼多", "「人狂天收，狗狂人收」，有兩種人容易狂，該怎麼戒除呢？", "「女人手如干姜，家業興旺」，老一輩總結的俗語，如何看待？", "超市常見的「蒟蒻果凍」，大多數人都讀錯了！該怎麼讀？"]},
+  {name:"社會生活",count:196,desc:"飲食服飾器物 · 識人人際 · 姓氏源流",samples:["老北京人常說：東城富西城貴，北城窮南城賤，背後有啥歷史？", "四川的攀枝花，到底是什麼花？為什麼要用花命名？", "這4個姓氏的人，可能不是「炎黃子孫」，看看其中有你嗎？", "為什麼男人都會：「拜倒在石榴裙下」？誰有這麼大魅力呢？", "呂不韋「六驗識人法」：3分鐘看清身邊是人是鬼，招招你能學！"]},
+  {name:"文學經典",count:101,desc:"詩詞文人 · 古典名著 · 現當代文學",samples:["負心多是讀書人？聽完背後的故事，你覺得冤枉他們嗎", "《金瓶梅》開篇一首四貪詞，說穿酒色財氣，袒露世人醜態", "劉伯溫石碑預言：貧者一萬留一千，富者一萬留二三！應驗了嗎？", "李白為吹捧楊貴妃，寫下一首肉麻馬屁詩，開篇兩句你肯定會背", "古代的「寒門」，你可能高攀不起，或許只能算「流氓」！"]}
+];
+
+const HOOKS = [
+  {name:"事實探問",count:398,desc:"以具體事實或現象直接發問，觸發求知欲",samples:["人人都愛美女，古代女人為了美有多瘋狂？劇毒都敢用臉上", "古人說「玉石擋災」，到底是真是假？碎玉還能不能戴呢？", "純正漢人是單眼皮，雙眼皮是混血兒？混的哪個血統呢？", "古代嫁女的「十里紅妝」，到底能有多豪？貧窮限制了我的想像！"]},
+  {name:"數字清單",count:294,desc:"用具體數字或清單式表達（如「3個」「2招」），增加信息量與可信度",samples:["去寺廟為啥要點三根香，磕三個頭？這些佛教規矩有啥講究？", "中元節鬼門何時開？走夜路有3大禁忌，沒事還是早點回家", "南懷瑾大師告誡世人：天地間有2條大戒，守住自有福報", "難怪曹丕才活40歲，看看他愛做的這2件事，太作死了"]},
+  {name:"觀點感悟",count:217,desc:"直接給出觀點、感悟或人生哲理，不帶疑問，用陳述句本身的份量吸引點擊",samples:["交朋友要謹慎，老祖宗留下交往法則：人無癖，不可交", "「龜背蛇腰不可交」，老祖宗擅長看臉識人，下半句也是經驗之談", "「七月半，鬼門開」，這世上真有鬼門關，就在廣西玉林！", "《道德經》第9章警示：優越感爆棚的人，正在加速消耗福報！"]},
+  {name:"因果探問",count:199,desc:"「為什麼／為何／為啥」直接點出因果，最直接的好奇心觸發",samples:["孔子身為一代聖賢，為啥這麼遭人討厭？畢竟有些名言只流傳了半句", "「父妻子繼，兄死弟娶」，古人如此重視倫理，為何有這種惡俗？", "同治為何會英年早逝？看看他的私生活，活到19歲都算高壽了", "為什麼老子說：「天地不仁，以萬物為芻狗」？芻狗是什麼狗？"]},
+  {name:"認知顛覆",count:113,desc:"用「其實／原來」等詞打破常識或成見，展示反轉認知",samples:["古代的「下九流」，為啥被人瞧不起？其實如今有些很吃香", "「四欲太強，易生災殃」，勸你別再放縱，不知不覺耗掉福氣", "專家說「司馬光砸缸」是假的，宋朝造不出大缸？被一成語打臉！", "誰說古人保守？看看夏天都穿什麼衣服，比現代人還大膽！"]},
+  {name:"挑戰自測",count:67,desc:"用測驗式提問挑戰讀者自我檢測（識字、常識等），如「你讀對了嗎」",samples:["從未衰落的8大姓氏，歷史上一個比一個強，有你嗎？", "《周易》透露說：這三種人，正在慢慢被社會淘汰！有你嗎？", "「耄耋耆耈」怎麼讀？分別是多大年紀？拆開字形就懂了", "新中國首個「消失的省份」，僅存在了3年！你知道是哪嗎？"]},
+  {name:"獲益方法",count:43,desc:"承諾提供解決問題的具體方法或實用技巧，如「怎麼辦」「教你」",samples:["實行一夫一妻制後，姨太太們都去哪了？解決方法很人性化", "神秘瑞獸龍，到底是從何而來？又是如何傳承千年的？", "公元1年，中國正處於哪個朝代呢？公元前後是如何劃分的？", "正月十五「天官賜福日」，天官到底是誰？怎樣才能被賜福呢？"]},
+  {name:"利害警示",count:39,desc:"強調風險、禁忌或後果，用警示語氣提醒讀者注意",samples:["「寧古塔」有多可怕？為何犯人寧願砍頭，也不願流放到那裡？", "「燒的香多，惹的鬼多」，農村俗語的告誡，別低估了人性醜惡", "「寧可夜宿荒墳，不可夜居古廟」，廟裡能遇到啥？比墳還可怕？", "一個人經常這樣問，說白了就是嫉妒你，當心背後捅刀子！"]},
+  {name:"時效節點",count:37,desc:"綁定特定節氣、年份或節日，具有時效性與查詢價值",samples:["今年冬天冷不冷呢？古人留下俗語農諺，看寒露天氣就知曉", "2022年數九寒天來了，什麼時候最冷？冬至就可以數起來了！", "2024年三伏表來了！足足長達40天，具體哪一天開始熱？", "「冷不冷，看立冬」，今年寒冬已成定局？聽聽俗語怎麼說的！"]},
+  {name:"獵奇敘事",count:8,desc:"用「奇」、罕見或獵奇性的事物與故事吸引點擊，強調稀有性",samples:["古代最短命的職業，卻引得人人搶破頭，畢竟做一年都值了！", "武則天2首千古奇詩，一首柔情蜜意助她翻盤，一首盡顯女皇霸氣", "這一本宋代奇書，毛主席隨身攜帶40年，去世前還一讀再讀！", "這一首千古奇詩，男人要順讀，女人得倒讀，各有各的妙處！"]}
+];
+
+const YEARS_DATA = [
+  {year:"2020",count:18,weekly:2.0,avg_mins:4},
+  {year:"2021",count:158,weekly:3.0,avg_mins:3},
+  {year:"2022",count:210,weekly:4.0,avg_mins:4},
+  {year:"2023",count:319,weekly:6.1,avg_mins:4},
+  {year:"2024",count:356,weekly:6.8,avg_mins:4},
+  {year:"2025",count:300,weekly:5.8,avg_mins:4},
+  {year:"2026",count:54,weekly:2.3,avg_mins:4}
+];
+const CAT_BY_YEAR = {
+  "2020":{"民俗信仰":3,"歷史":5,"神話哲學":1,"語言文字":5,"社會生活":4,"文學經典":0},
+  "2021":{"民俗信仰":32,"歷史":48,"神話哲學":35,"語言文字":13,"社會生活":24,"文學經典":6},
+  "2022":{"民俗信仰":59,"歷史":43,"神話哲學":39,"語言文字":36,"社會生活":25,"文學經典":8},
+  "2023":{"民俗信仰":100,"歷史":51,"神話哲學":56,"語言文字":48,"社會生活":34,"文學經典":30},
+  "2024":{"民俗信仰":77,"歷史":81,"神話哲學":68,"語言文字":73,"社會生活":29,"文學經典":28},
+  "2025":{"民俗信仰":57,"歷史":77,"神話哲學":45,"語言文字":30,"社會生活":66,"文學經典":25},
+  "2026":{"民俗信仰":9,"歷史":13,"神話哲學":12,"語言文字":2,"社會生活":14,"文學經典":4}
+};
+const WORDCLOUD = [
+  {word:"古代",count:672},{word:"皇帝",count:686},{word:"朋友",count:726},{word:"真的",count:688},
+  {word:"意思",count:678},{word:"其實",count:3730},{word:"歷史",count:654},{word:"古人",count:628},
+  {word:"文化",count:595},{word:"為什麼",count:986},{word:"傳統",count:342},{word:"竟然",count:171},
+  {word:"智慧",count:157},{word:"中國",count:847},{word:"故事",count:580},{word:"習俗",count:310},
+  {word:"說法",count:290},{word:"王朝",count:260},{word:"典故",count:245},{word:"民間",count:230},
+  {word:"皇宮",count:195},{word:"記載",count:320},{word:"講究",count:280},{word:"規矩",count:265},
+  {word:"詩詞",count:198},{word:"成語",count:420},{word:"姓氏",count:380},{word:"神話",count:315},
+  {word:"佛教",count:275},{word:"禮儀",count:195},{word:"節氣",count:185},{word:"民俗",count:360},
+  {word:"服飾",count:210},{word:"飲食",count:235},{word:"名稱",count:295},{word:"俗語",count:315},
+  {word:"由來",count:415},{word:"今天",count:1094},{word:"開始",count:769},{word:"最後",count:727},
+  {word:"當時",count:620},{word:"認為",count:560},{word:"以前",count:510},{word:"後來",count:495},
+  {word:"出現",count:485},{word:"制度",count:270},{word:"武將",count:185},{word:"詩人",count:210}
+];
+
+const OPEN_DATA=[
+  {name:"拋問開場",pct:36.9,cnt:522,col:C_OPEN,desc:"開篇直接拋出疑問，用疑問句破題，快速抓住注意力"},
+  {name:"問候自介",pct:19.0,cnt:269,col:"#1D9E75",desc:"「大家好，我是雅欣」— 早期招牌開場白，親切建立連結"},
+  {name:"直陳導入",pct:17.5,cnt:248,col:C_GREY,desc:"不用問候或疑問，直接陳述觀點、事實或場景，開門見山"},
+  {name:"顛覆斷言",pct:10.3,cnt:146,col:"#D4537E",desc:"先引一句常理認知，再以「其實／但是」反轉，開篇就埋下懸念"},
+  {name:"場景熱點",pct:8.1,cnt:114,col:"#BA7517",desc:"從時令節氣、社會熱點或生活場景切入，貼近當下語境"},
+  {name:"故事切入",pct:4.9,cnt:69,col:"#7F77DD",desc:"以具體故事、傳說或歷史軼事開場，用敘事帶入主題"},
+  {name:"引經據典",pct:3.3,cnt:47,col:"#4FB0C6",desc:"「俗話說／老話說」— 開篇引用古訓俗語，藉經典語句破題"},
+];
+const MID_DATA=[
+  {name:"反轉糾偏",pct:82.1,cnt:1162,col:"#1D9E75",desc:"「其實／原來／竟然」— 揭示反轉並糾正常見誤解，頻道核心技法"},
+  {name:"故事案例",pct:67.1,cnt:949,col:C_OPEN,desc:"穿插具體故事或歷史案例佐證論點"},
+  {name:"分點列舉",pct:52.8,cnt:747,col:"#BA7517",desc:"用「第一、第二」或「這3個原因」等方式分點列舉"},
+  {name:"設問推進",pct:52.0,cnt:736,col:"#7F77DD",desc:"「那麼X是什麼呢」— 用連續設問層層推進論述"},
+  {name:"溯源考證",pct:49.3,cnt:697,col:C_CLOSE,desc:"「據記載／考證」— 追溯史料或字詞源流佐證觀點"},
+  {name:"現實勾連",pct:34.5,cnt:488,col:"#D4537E",desc:"將古代智慧或典故連結到現代生活情境"},
+  {name:"對比參照",pct:24.4,cnt:345,col:"#4FB0C6",desc:"「相比之下／反觀」— 用對比或參照凸顯論點"},
+  {name:"直線敘述",pct:0.4,cnt:6,col:C_GREY,desc:"按時間順序平鋪直敘，不特別使用其他技法（極少數）"},
+];
+const CLOSE_DATA=[
+  {name:"品牌簽名",pct:70.7,cnt:1001,col:C_CLOSE,desc:"「我是雅欣，下期見」— 頻道招牌式結尾簽名"},
+  {name:"總結回扣",pct:42.5,cnt:602,col:"#BA7517",desc:"「所以說／總的來說」— 回扣開頭問題，總結全片論點"},
+  {name:"感悟升華",pct:40.8,cnt:577,col:"#D4537E",desc:"「其實這告訴我們」— 情感昇華，昇華至人生感悟"},
+  {name:"互動徵集",pct:25.0,cnt:354,col:"#7F77DD",desc:"「歡迎評論區告訴我」— 拋出問題邀請觀眾互動留言"},
+  {name:"自然收束",pct:6.9,cnt:97,col:C_GREY,desc:"不特別使用結尾語，敘述完即自然結束（2025年後大幅上升）"},
+  {name:"祝福吉語",pct:3.4,cnt:48,col:"#4FB0C6",desc:"以祝福、吉祥話作結，如「祝大家心想事成」"},
+];
+const CAT_DATA=[
+  {cat:"民俗信仰",n:337,open:{拋問開場:36,問候自介:17,直陳導入:20,顛覆斷言:10,場景熱點:9,故事切入:4,引經據典:4},mid:{反轉糾偏:86,故事案例:66,分點列舉:55,設問推進:59,溯源考證:40,現實勾連:34,對比參照:22,直線敘述:1},close:{品牌簽名:77,總結回扣:42,感悟升華:42,互動徵集:24,自然收束:6,祝福吉語:8}},
+  {cat:"歷史",n:318,open:{拋問開場:33,問候自介:23,直陳導入:16,顛覆斷言:11,場景熱點:9,故事切入:7,引經據典:1},mid:{反轉糾偏:75,故事案例:67,分點列舉:45,設問推進:47,溯源考證:58,現實勾連:35,對比參照:23,直線敘述:0},close:{品牌簽名:67,總結回扣:38,感悟升華:31,互動徵集:22,自然收束:12,祝福吉語:1}},
+  {cat:"神話哲學",n:256,open:{拋問開場:29,問候自介:21,直陳導入:21,顛覆斷言:10,場景熱點:5,故事切入:8,引經據典:5},mid:{反轉糾偏:86,故事案例:69,分點列舉:58,設問推進:47,溯源考證:43,現實勾連:39,對比參照:25,直線敘述:0},close:{品牌簽名:73,總結回扣:46,感悟升華:52,互動徵集:23,自然收束:3,祝福吉語:3}},
+  {cat:"語言文字",n:207,open:{拋問開場:53,問候自介:18,直陳導入:11,顛覆斷言:8,場景熱點:7,故事切入:1,引經據典:3},mid:{反轉糾偏:85,故事案例:65,分點列舉:53,設問推進:56,溯源考證:58,現實勾連:32,對比參照:23,直線敘述:1},close:{品牌簽名:77,總結回扣:43,感悟升華:43,互動徵集:29,自然收束:3,祝福吉語:1}},
+  {cat:"社會生活",n:196,open:{拋問開場:36,問候自介:22,直陳導入:15,顛覆斷言:12,場景熱點:9,故事切入:3,引經據典:3},mid:{反轉糾偏:80,故事案例:68,分點列舉:58,設問推進:53,溯源考證:54,現實勾連:35,對比參照:28,直線敘述:1},close:{品牌簽名:61,總結回扣:52,感悟升華:36,互動徵集:34,自然收束:8,祝福吉語:3}},
+  {cat:"文學經典",n:101,open:{拋問開場:41,問候自介:6,直陳導入:21,顛覆斷言:13,場景熱點:8,故事切入:7,引經據典:5},mid:{反轉糾偏:80,故事案例:68,分點列舉:46,設問推進:50,溯源考證:40,現實勾連:31,對比參照:32,直線敘述:1},close:{品牌簽名:61,總結回扣:34,感悟升華:44,互動徵集:20,自然收束:13,祝福吉語:2}},
+];
+const openKeys=['拋問開場','問候自介','直陳導入','顛覆斷言','場景熱點','故事切入','引經據典'];
+const midKeys=['反轉糾偏','故事案例','分點列舉','設問推進','溯源考證','現實勾連','對比參照','直線敘述'];
+const closeKeys=['品牌簽名','總結回扣','感悟升華','互動徵集','自然收束','祝福吉語'];
+
+const OPEN_SERIES=[
+  {label:"拋問開場",data:[5.6,4.4,23.8,45.8,43.0,48.0,38.9],col:C_OPEN},
+  {label:"問候自介",data:[94.4,92.4,42.9,0.0,2.2,2.7,0.0],  col:"#1D9E75"},
+  {label:"直陳導入",data:[0.0,1.9,15.7,24.5,20.8,16.3,20.4],col:C_GREY},
+  {label:"顛覆斷言",data:[0.0,0.6,9.0,11.3,15.4,10.0,9.3],  col:"#D4537E"},
+  {label:"場景熱點",data:[0.0,0.0,3.3,10.0,7.3,12.0,24.1],  col:"#BA7517"},
+  {label:"故事切入",data:[0.0,0.6,1.9,4.1,7.3,7.3,5.6],     col:"#7F77DD"},
+  {label:"引經據典",data:[0.0,0.0,3.3,4.4,3.9,3.7,1.9],     col:"#4FB0C6"},
+];
+const MID_SERIES=[
+  {label:"反轉糾偏",data:[94.4,85.4,86.2,87.1,77.2,77.0,83.3],col:"#1D9E75"},
+  {label:"故事案例",data:[61.1,55.1,69.0,65.2,71.1,66.3,85.2],col:C_OPEN},
+  {label:"分點列舉",data:[38.9,48.1,52.9,56.7,51.1,51.3,66.7],col:"#BA7517"},
+  {label:"設問推進",data:[44.4,31.6,40.5,58.9,49.7,61.0,83.3],col:"#7F77DD"},
+  {label:"溯源考證",data:[72.2,51.3,51.0,42.9,54.8,47.3,40.7],col:C_CLOSE},
+  {label:"現實勾連",data:[61.1,29.1,34.8,37.6,32.6,35.7,27.8],col:"#D4537E"},
+  {label:"對比參照",data:[27.8,25.3,32.9,20.1,17.7,29.0,31.5],col:"#4FB0C6"},
+  {label:"直線敘述",data:[0.0,0.0,0.0,0.9,0.3,0.7,0.0],      col:C_GREY},
+];
+const CLOSE_SERIES=[
+  {label:"品牌簽名",data:[83.3,98.1,95.2,95.3,73.6,21.0,3.7],col:C_CLOSE},
+  {label:"總結回扣",data:[33.3,49.4,44.8,45.5,44.1,35.3,29.6],col:"#BA7517"},
+  {label:"感悟升華",data:[22.2,27.2,39.5,39.5,36.0,54.0,57.4],col:"#D4537E"},
+  {label:"互動徵集",data:[55.6,48.1,26.7,25.7,13.5,25.0,13.0],col:"#7F77DD"},
+  {label:"自然收束",data:[5.6,0.0,0.5,0.6,7.9,18.0,20.4],    col:C_GREY},
+  {label:"祝福吉語",data:[0.0,2.5,3.3,2.2,1.7,4.3,20.4],     col:"#4FB0C6"},
+];
+const TREND_YEARS = ['2020','2021','2022','2023','2024','2025','2026'];
+
+// ── RENDER: Bar charts ────────────────────────────────────────
+function makeBars(id, items, nameKey, maxCount, colorFn){
+  const c=document.getElementById(id); if(!c) return;
+  items.forEach((item,i)=>{
+    const pct=Math.round(item.count/maxCount*100);
+    const nm=item[nameKey];
+    const col=typeof colorFn==='function'?colorFn(i):colorFn;
+    const pctLabel=Math.round(item.count/1415*100);
+    c.innerHTML+=`<div class="bar-row">
+      <div class="bname">${nm}</div>
+      <div class="btrack"><div class="bfill" style="width:${pct}%;background:${col}25;border-left:2px solid ${col}">
+        <span class="bcount" style="color:${col}">${item.count} <span style="opacity:.6;font-size:10px">${pctLabel}%</span></span>
+      </div></div>
+    </div>`;
+  });
+}
+makeBars('cat-bars', CATS, 'name', CATS[0].count, i=>CAT_COLORS[i]);
+makeBars('hook-bars', HOOKS, 'name', HOOKS[0].count, '#378ADD');
+
+// ── RENDER: Tabs ──────────────────────────────────────────────
+function makeTabs(tabsId, samplesId, descId, data, nameKey, descKey, samplesKey){
+  const tabsEl=document.getElementById(tabsId);
+  const samplesEl=document.getElementById(samplesId);
+  const descEl=document.getElementById(descId);
+  data.forEach((item,i)=>{
+    const btn=document.createElement('button');
+    btn.className='tab'+(i===0?' on':'');
+    btn.textContent=item[nameKey];
+    btn.onclick=()=>{
+      tabsEl.querySelectorAll('.tab').forEach(t=>t.classList.remove('on'));
+      btn.classList.add('on');
+      if(descEl) descEl.textContent=item[descKey]||'';
+      samplesEl.innerHTML='';
+      (item[samplesKey]||[]).forEach(s=>{
+        samplesEl.innerHTML+=`<div class="sample-item">· ${s}</div>`;
+      });
+    };
+    tabsEl.appendChild(btn);
+  });
+  tabsEl.querySelector('.tab').click();
+}
+makeTabs('cat-tabs','cat-samples','cat-desc',CATS,'name','desc','samples');
+makeTabs('hook-tabs','hook-samples','hook-desc',HOOKS,'name','desc','samples');
+
+// ── RENDER: Word cloud ────────────────────────────────────────
+const wcloud=document.getElementById('wcloud');
+const minC=Math.min(...WORDCLOUD.map(w=>w.count));
+const maxC=Math.max(...WORDCLOUD.map(w=>w.count));
+[...WORDCLOUD].sort(()=>Math.random()-.5).forEach(({word,count})=>{
+  const t=(count-minC)/(maxC-minC);
+  const size=Math.round(11+t*28);
+  const opacity=0.45+t*0.55;
+  const col=CAT_COLORS[Math.floor(Math.random()*CAT_COLORS.length)];
+  const span=document.createElement('span');
+  span.textContent=word;
+  span.style.cssText=`font-size:${size}px;color:${col};opacity:${opacity.toFixed(2)};font-weight:${size>26?500:400};line-height:1.6;cursor:default`;
+  wcloud.appendChild(span);
+});
+
+// ── RENDER: Structure items ───────────────────────────────────
+function renderSI(id,items){
+  const el=document.getElementById(id); if(!el) return;
+  items.forEach(({name,pct,cnt,col,desc})=>{
+    el.innerHTML+=`<div class="si"><div class="si-bar" style="background:${col}"></div><div>
+      <div style="display:flex;align-items:baseline;gap:3px">
+        <span class="si-name">${name}</span>
+        <span class="si-pct" style="color:${col}">${pct}%</span>
+        <span class="si-cnt">${cnt}支</span>
+      </div>
+      <div class="si-desc">${desc}</div>
+    </div></div>`;
+  });
+}
+renderSI('open-items',OPEN_DATA);
+renderSI('mid-items',MID_DATA);
+renderSI('close-items',CLOSE_DATA);
+
+// ── RENDER: Cross-tab ─────────────────────────────────────────
+const OPEN_COL_MAP={拋問開場:C_OPEN,問候自介:"#1D9E75",直陳導入:C_GREY,顛覆斷言:"#D4537E",場景熱點:"#BA7517",故事切入:"#7F77DD",引經據典:"#4FB0C6"};
+const MID_COL_MAP={反轉糾偏:"#1D9E75",故事案例:C_OPEN,分點列舉:"#BA7517",設問推進:"#7F77DD",溯源考證:C_CLOSE,現實勾連:"#D4537E",對比參照:"#4FB0C6",直線敘述:C_GREY};
+const CLOSE_COL_MAP={品牌簽名:C_CLOSE,總結回扣:"#BA7517",感悟升華:"#D4537E",互動徵集:"#7F77DD",自然收束:C_GREY,祝福吉語:"#4FB0C6"};
+const xtab=document.getElementById('xtab');
+let xhtml=`<thead><tr><th class="cat-h">類別</th>
+  <th colspan="${openKeys.length}" class="grp grp-div" style="color:${C_OPEN}">開場</th>
+  <th colspan="${midKeys.length}" class="grp grp-div" style="color:#1D9E75">中段技法</th>
+  <th colspan="${closeKeys.length}" class="grp grp-div" style="color:${C_CLOSE}">結尾</th>
+</tr><tr><th></th>`;
+openKeys.forEach((k,i)=>{ xhtml+=`<th class="${i===0?'grp-div':''}" style="color:${OPEN_COL_MAP[k]}">${k}</th>`; });
+midKeys.forEach((k,i)=>{ xhtml+=`<th class="${i===0?'grp-div':''}" style="color:${MID_COL_MAP[k]}">${k}</th>`; });
+closeKeys.forEach((k,i)=>{ xhtml+=`<th class="${i===0?'grp-div':''}" style="color:${CLOSE_COL_MAP[k]}">${k}</th>`; });
+xhtml+=`</tr></thead><tbody>`;
+CAT_DATA.forEach(({cat,n,open,mid,close})=>{
+  xhtml+=`<tr><td>${cat}<span style="font-size:10px;color:var(--text3);font-weight:400;margin-left:3px">n=${n}</span></td>`;
+  openKeys.forEach((k,i)=>{
+    const v=open[k]||0, t=v/50;
+    const bg=isDark?`rgba(55,138,221,${t*.6+.03})`:`rgba(55,138,221,${t*.5+.03})`;
+    const tc=t>.5?'#fff':(isDark?'rgba(255,255,255,.75)':'rgba(0,0,0,.6)');
+    xhtml+=`<td class="${i===0?'grp-div':''}"><span class="cell" style="background:${bg};color:${tc}">${v}%</span></td>`;
+  });
+  midKeys.forEach((k,i)=>{
+    const v=mid[k]||0, t=v/90;
+    const bg=isDark?`rgba(29,158,117,${t*.65+.03})`:`rgba(29,158,117,${t*.55+.03})`;
+    const tc=t>.5?'#fff':(isDark?'rgba(255,255,255,.75)':'rgba(0,0,0,.6)');
+    xhtml+=`<td class="${i===0?'grp-div':''}"><span class="cell" style="background:${bg};color:${tc}">${v}%</span></td>`;
+  });
+  closeKeys.forEach((k,i)=>{
+    const v=close[k]||0, t=v/90;
+    const bg=isDark?`rgba(216,90,48,${t*.65+.03})`:`rgba(216,90,48,${t*.55+.03})`;
+    const tc=t>.5?'#fff':(isDark?'rgba(255,255,255,.75)':'rgba(0,0,0,.6)');
+    xhtml+=`<td class="${i===0?'grp-div':''}"><span class="cell" style="background:${bg};color:${tc}">${v}%</span></td>`;
+  });
+  xhtml+=`</tr>`;
+});
+xtab.innerHTML=xhtml+`</tbody>`;
+
+// ── RENDER: Charts ────────────────────────────────────────────
+function makeLegend(id, series, type='dot'){
+  const el=document.getElementById(id); if(!el) return;
+  series.forEach(({label,col})=>{
+    const dot = type==='line'
+      ? `<span class="leg-line" style="background:${col}"></span>`
+      : `<span class="leg-dot" style="background:${col}"></span>`;
+    el.innerHTML+=`<span class="leg-item">${dot}${label}</span>`;
+  });
+}
+
+// Year chart
+new Chart(document.getElementById('yearChart'),{
+  data:{
+    labels: YEARS_DATA.map(d=>d.year),
+    datasets:[
+      {type:'bar',label:'年總影片數',data:YEARS_DATA.map(d=>d.count),
+       backgroundColor:YEARS_DATA.map(d=>d.year==='2024'?'#378ADD':'#B5D4F4'),
+       borderRadius:3,yAxisID:'y'},
+      {type:'line',label:'週平均',data:YEARS_DATA.map(d=>d.weekly),
+       borderColor:'#1D9E75',backgroundColor:'transparent',
+       pointRadius:4,pointBackgroundColor:'#1D9E75',borderWidth:2,yAxisID:'y2',tension:.3},
+      {type:'line',label:'片長(分)',data:YEARS_DATA.map(d=>d.avg_mins),
+       borderColor:'#D85A30',backgroundColor:'transparent',
+       pointRadius:4,pointBackgroundColor:'#D85A30',borderWidth:2,
+       borderDash:[4,3],yAxisID:'y3',tension:.3}
+    ]
+  },
+  options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+    scales:{
+      x:{grid:{display:false},ticks:{color:textCol,font:{size:11}}},
+      y:{grid:{color:gridCol},ticks:{color:'#378ADD',font:{size:10}},position:'left',
+         title:{display:true,text:'影片數',color:'#378ADD',font:{size:10}}},
+      y2:{grid:{display:false},ticks:{color:'#1D9E75',font:{size:10}},position:'right',
+          title:{display:true,text:'週均',color:'#1D9E75',font:{size:10}}},
+      y3:{grid:{display:false},ticks:{color:'#D85A30',font:{size:10}},position:'right',
+          min:0,max:8,title:{display:true,text:'片長(分)',color:'#D85A30',font:{size:10}},offset:true}
+    }}
+});
+
+// Topic trend chart
+const trendCats=['民俗信仰','歷史','神話哲學','語言文字','社會生活','文學經典'];
+const legEl=document.getElementById('trend-legend');
+trendCats.forEach((cat,i)=>{
+  legEl.innerHTML+=`<span class="leg-item"><span class="leg-dot" style="background:${CAT_COLORS[i]}"></span>${cat}</span>`;
+});
+new Chart(document.getElementById('trendChart'),{
+  type:'line',
+  data:{labels:Object.keys(CAT_BY_YEAR),
+    datasets:trendCats.map((cat,i)=>({
+      label:cat,
+      data:Object.keys(CAT_BY_YEAR).map(y=>{
+        const total=Object.values(CAT_BY_YEAR[y]).reduce((a,b)=>a+b,0);
+        return Math.round((CAT_BY_YEAR[y][cat]||0)/total*100);
+      }),
+      borderColor:CAT_COLORS[i],backgroundColor:CAT_COLORS[i]+'15',
+      fill:false,tension:.35,pointRadius:3,borderWidth:2
+    }))},
+  options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+    scales:{
+      x:{grid:{display:false},ticks:{color:textCol,font:{size:11}}},
+      y:{grid:{color:gridCol},ticks:{color:textCol,font:{size:11},callback:v=>v+'%'},min:0}
+    }}
+});
+
+// Structure trend charts
+function makeLegendLine(id,series){
+  const el=document.getElementById(id); if(!el) return;
+  series.forEach(({label,col})=>{
+    el.innerHTML+=`<span class="leg-item"><span class="leg-line" style="background:${col}"></span>${label}</span>`;
+  });
+}
+makeLegendLine('open-legend',OPEN_SERIES);
+makeLegendLine('mid-legend',MID_SERIES);
+makeLegendLine('close-legend',CLOSE_SERIES);
+
+function makeLineChart(id,series){
+  new Chart(document.getElementById(id),{
+    type:'line',
+    data:{labels:TREND_YEARS,
+      datasets:series.map(({label,data,col})=>({
+        label,data,borderColor:col,backgroundColor:'transparent',
+        pointRadius:3,pointBackgroundColor:col,borderWidth:2,tension:.3
+      }))},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+      scales:{
+        x:{grid:{display:false},ticks:{color:textCol,font:{size:10}}},
+        y:{grid:{color:gridCol},ticks:{color:textCol,font:{size:10},callback:v=>v+'%'},min:0,max:100}
+      }}
+  });
+}
+makeLineChart('openChart',OPEN_SERIES);
+makeLineChart('midChart',MID_SERIES);
+makeLineChart('closeChart',CLOSE_SERIES);
+</script>
+</body>
+</html>
